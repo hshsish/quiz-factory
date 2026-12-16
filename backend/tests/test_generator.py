@@ -158,3 +158,31 @@ def test_player_payload_never_exposes_answer_key_and_editor_revisions_are_audite
     assert revisions.status_code == 200
     assert len(revisions.json()) == 1
     assert "evidence_excerpt" in revisions.json()[0]["snapshot"]
+
+
+def test_adaptation_reset_restores_initial_parameters_and_keeps_attempt_history(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    monkeypatch.setattr(main, "DB", tmp_path / "reset.sqlite3")
+    main.init_db()
+    with main.db() as con:
+        con.execute("UPDATE adaptation SET level=5, correct_streak=1, total_answered=12, correct_answered=10 WHERE id=1")
+        con.execute("INSERT INTO topics VALUES(?,?,?,?,?,?)", (
+            "t-reset", "Космос", None, "Нет данных", "[]", "2026-01-01T00:00:00Z"))
+        con.execute("INSERT INTO quizzes VALUES(?,?,?,?,?,?,?,?)", (
+            "q-reset", "t-reset", "Тест", "choice", "draft", "[]", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"))
+        con.execute("INSERT INTO attempts VALUES(?,?,?,?,?,?)", (
+            "a-reset", "q-reset", 1, 1, "[]", "2026-01-01T00:00:00Z"))
+
+    client = TestClient(main.app)
+    response = client.post("/api/adaptation/reset")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["level"] == 2
+    assert data["correct_streak"] == 0
+    assert data["total_answered"] == 0
+    assert data["correct_answered"] == 0
+    assert data["attempts"] == 1
+    assert data["reset"] is True
+    assert client.get("/api/adaptation").json()["level"] == 2

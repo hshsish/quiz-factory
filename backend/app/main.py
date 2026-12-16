@@ -519,6 +519,27 @@ def create_attempt(quiz_id: str, body: AnswerIn):
             "correct_streak": streak, "reason": reason}}
 
 
+@app.post("/api/adaptation/reset")
+def reset_adaptation():
+    """Restore the adaptive engine to its documented initial state.
+
+    Attempt history is intentionally retained for audit; only adaptive
+    parameters and their accumulated counters are reset.
+    """
+    with db() as con:
+        con.execute(
+            "UPDATE adaptation SET level=2, correct_streak=0, total_answered=0, correct_answered=0 WHERE id=1"
+        )
+        row = con.execute("SELECT * FROM adaptation WHERE id=1").fetchone()
+        attempts = con.execute("SELECT COUNT(*) AS count FROM attempts").fetchone()["count"]
+    data = dict(row)
+    data["attempts"] = attempts
+    data["level_label"] = ["", "Лёгкая", "Обычная", "Средняя", "Сложная", "Экспертная"][data["level"]]
+    data["accuracy"] = 0
+    data["reset"] = True
+    return data
+
+
 @app.get("/api/adaptation")
 def adaptation():
     with db() as con:
