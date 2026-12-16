@@ -1,0 +1,11 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+backend/quiz_factory.db
+.env
+dist/
+.DS_Store
+*.sqlite
+*.sqlite3
+*.db
